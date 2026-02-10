@@ -1,45 +1,47 @@
-import interfac.IPaymentMethod;
-import java.util.*;
+import java.util.List;
 import methods.BoletoPayment;
 import methods.CreditCardPayment;
+import methods.PayPalPayment;
 import methods.PixPayment;
+import models.OrderProcessor;
+import repository.OrderRepository;
+import services.EmailService;
+import services.OrderServiceCalculator;
 
+/**
+ * ANTES (Código Problemático):
+ * class OrderService {
+ *     processOrder(...) {
+ *         // Cálculo inline
+ *         // IF/ELSE gigante para pagamentos
+ *         // Persistência acoplada
+ *         // Email acoplado
+ *     }
+ * }
+ * 
+ * DEPOIS (Código SOLID):
+ * - Separação de responsabilidades (SRP)
+ * - Injeção de dependências (DIP)
+ * - Polimorfismo ao invés de IF/ELSE (OCP)
+ * - Fácil de testar, manter e estender
+ */
 public class App {
     public static void main(String[] args) {
-        OrderService service = new OrderService(buildPaymentProviders());
-        List<String> items = Arrays.asList("item1", "item2", "item3");
-        service.processOrder("cliente@exemplo.com", items, "pix");
+     
+        // Criação das dependências (em um app real, usaria Spring/CDI)
+        CreditCardPayment creditCardPayment = new CreditCardPayment();
+        PayPalPayment payPalPayment = new PayPalPayment();
+        PixPayment pixPayment = new PixPayment();
+        BoletoPayment boletoPayment = new BoletoPayment();
+        OrderServiceCalculator orderServiceCalculator = new OrderServiceCalculator();
+        OrderRepository orderRepository = new OrderRepository();
+        EmailService emailService = new EmailService();
+
+        // Injeção de dependências: escolhe o método de pagamento em tempo de execução
+        OrderProcessor orderProcessor = new OrderProcessor(creditCardPayment, orderServiceCalculator, orderRepository, emailService);
+
+        // Processa pedido de forma limpa e desacoplada
+        orderProcessor.processOrder(List.of("Item1", "Item2"), "creditCard");
     }
-
-    private static Map<String, IPaymentMethod> buildPaymentProviders() {
-        Map<String, IPaymentMethod> map = new HashMap<>();
-        map.put("credit", new CreditCardPayment());
-        map.put("pix", new PixPayment());
-        map.put("boleto", new BoletoPayment());
-        return map;
-    }
-}
-
-class OrderService {
-
-    private final Map<String, IPaymentMethod> paymentProviders;
-
-    OrderService(Map<String, IPaymentMethod> paymentProviders) {
-        this.paymentProviders = paymentProviders;
-    }
-
-    public void processOrder(String customerEmail, List<String> items, String paymentType) {
-        double total = items.size() * 10.0;
-
-        IPaymentMethod method = paymentProviders.get(paymentType);
-        if (method == null) {
-            System.out.println("Metodo de pagamento desconhecido: " + paymentType);
-            return;
-        }
-
-        method.pay(total);
-
-        System.out.println("Salvando pedido no banco");
-        System.out.println("Enviando email para " + customerEmail);
-    }
+    
 }
